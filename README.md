@@ -1,6 +1,6 @@
 # Frontend Browser Analysis
 
-A Codex skill for investigating real web applications through a persistent logged-in Chrome profile without bringing the running browser to the foreground.
+A Codex skill for investigating web applications and making requested changes in a logged-in Chrome profile without bringing the browser to the foreground.
 
 ## What is it for?
 
@@ -18,7 +18,7 @@ It is especially useful for authenticated applications, internal systems, admin 
 
 ## Why background CDP?
 
-On a running dedicated Chrome, `agent-browser` can create or activate a tab while attaching. This skill instead connects to the selected existing page through its local CDP target. Its inspection helper reads page state without activation; its action helper opens page-derived links in background tabs, navigates existing tabs, and clicks known low-risk in-page controls.
+On a running dedicated Chrome, `agent-browser` can create or activate a tab while attaching. This skill connects directly to the selected page through its local CDP target. The helpers can read page state, navigate, fill fields, click form buttons, and call the page's APIs in the background.
 
 The helpers return bounded output, so routine analysis can focus on the relevant route, visible state, and request data without dumping large objects or logs. This means:
 
@@ -35,17 +35,16 @@ The dedicated browser is reusable by default, but it is not meant to be unclosea
 
 The bundled helpers use CDP directly. More specialized debugging may need additional target-scoped CDP inspection, but it must not activate the browser or select a foreground target.
 
-If a step cannot be performed without bringing Chrome forward, Codex leaves that step to the user. High-risk business actions still require explicit approval.
+If a step cannot be performed without bringing Chrome forward, Codex leaves that step to the user.
 
 ## How it works
 
 1. Open the target page in the dedicated Chrome profile.
 2. Log in and navigate to the exact page or business context you want to investigate.
-3. Ask Codex a concrete question about what you see.
-4. Codex inspects the existing page through background CDP and uses background navigation when needed.
-5. Codex reports the relevant evidence and any step that still needs your manual interaction.
+3. Ask a question or describe the change you want, for example “Change the timeout from 10 to 20 seconds and save.”
+4. Codex checks the page and reports its findings or verifies the requested change.
 
-You remain in control of login, business-specific navigation, and any action that may change data. The skill is designed for collaborative investigation, not unattended browser automation.
+Investigations stay read-only. For ordinary edits, a clear request is enough. Codex checks the target and current value, makes the change, and verifies the saved result. It asks when the target or consequences are unclear or the page indicates additional effects.
 
 ## Requirements
 
@@ -64,7 +63,7 @@ The instructions used by Codex are defined in [`SKILL.md`](./SKILL.md).
 
 # 前端浏览器分析
 
-一个通过常驻的已登录 Chrome 排查真实 Web 应用、同时避免将浏览器带到前台的 Codex Skill。
+这个 Codex Skill 可以复用已登录的 Chrome，在后台排查网页问题、按要求修改数据并验证结果。
 
 ## 它是做什么的？
 
@@ -82,7 +81,7 @@ The instructions used by Codex are defined in [`SKILL.md`](./SKILL.md).
 
 ## 为什么使用后台 CDP？
 
-对已经运行的专用 Chrome，`agent-browser` 在连接时可能创建或激活标签页。这个 Skill 改为直接连接选中的本地 CDP 页面目标：检查脚本只读页面且不激活它；操作脚本可以把页面已有链接开到后台标签页、在现有标签页导航，以及点击已确认的低风险页面内控件。
+对已经运行的专用 Chrome，`agent-browser` 在连接时可能创建或激活标签页。这个 Skill 通过本地 CDP 直接连接选中的页面，可以在后台读取页面状态、导航、填写字段、点击表单按钮和调用页面接口。
 
 脚本会限制输出范围，不必把大段 DOM、运行时对象或完整网络日志交给模型。这意味着：
 
@@ -99,17 +98,16 @@ The instructions used by Codex are defined in [`SKILL.md`](./SKILL.md).
 
 随附脚本本身就使用 CDP。更复杂的排查可以使用其他限定在同一页面目标的 CDP 能力，但不能激活浏览器或选择会前置窗口的目标。
 
-如果某一步无法在后台安全完成，Codex 会留给用户手动操作；有业务副作用的高风险操作仍需明确批准。
+如果某一步必须将 Chrome 带到前台，Codex 会留给用户手动操作。
 
 ## 使用方式
 
 1. 使用专用 Chrome Profile 打开目标页面。
 2. 完成登录，并进入需要排查的准确页面或业务上下文。
-3. 向 Codex 提出一个关于当前页面的具体问题。
-4. Codex 通过后台 CDP 检查现有页面，必要时在后台导航。
-5. Codex 汇报证据，以及仍需用户手动完成的步骤。
+3. 提出具体问题，或直接说明要做的修改，例如“把超时时间从 10 秒改成 20 秒并保存”。
+4. Codex 检查页面，汇报排查结果或验证修改是否生效。
 
-登录、需要业务判断的导航以及任何可能修改数据的操作仍由用户控制。这个 Skill 面向的是人与 Codex 协作排查问题，而不是无人值守的浏览器自动化。
+只要求排查时，Codex 保持只读。对于明确要求的常规修改，Codex 会核对目标和当前值，完成修改并验证保存结果，无需重复确认。目标或后果不清楚、页面提示有额外影响时，会先向你核实。
 
 ## 使用条件
 

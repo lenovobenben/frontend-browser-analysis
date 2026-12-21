@@ -1,15 +1,15 @@
 ---
 name: frontend-browser-analysis
-description: Analyze web applications through the user's logged-in dedicated Chrome profile. Reuse the running browser without bringing it to the foreground; inspect existing pages and perform necessary low-risk navigation through background CDP, with bounded runtime and API analysis.
+description: Analyze web applications and make requested changes through the user's logged-in dedicated Chrome profile. Use background CDP to inspect pages and APIs, edit forms, save changes, and verify results without bringing Chrome to the foreground.
 ---
 
 # Frontend Browser Analysis
 
 ## Purpose
 
-Use the user's dedicated Chrome profile to analyze frontend behavior on arbitrary websites and internal systems while preserving saved passwords, browser sync, cookies, and long-lived login sessions. This skill is for collaborative frontend runtime analysis: the user positions the page and provides business context; the agent reads page structure, runtime state, network/resource data, and visible UI behavior.
+Use the user's dedicated Chrome profile to analyze frontend behavior and make requested changes on websites and internal systems. Preserve saved passwords, browser sync, cookies, and long-lived login sessions.
 
-Do not use this as a generic browser autopilot. The valuable work is explaining how the page is produced: route, component state, store data, visible UI, request parameters, response summaries, and frontend transforms.
+Keep investigations read-only. When the user asks for a change, carry it through and verify the result. A clear request is sufficient for ordinary edits and saves.
 
 ## Dedicated Browser
 
@@ -45,7 +45,7 @@ account selection with the user, and do not navigate an unrelated existing tab.
 
 ## Startup And Connection
 
-When reusing an existing browser, do not run `agent-browser connect 9222` or other `agent-browser` commands. The installed version can create or activate a target during attachment or tab switching, bringing Chrome to the foreground. Use the bundled background helpers for all normal inspection, navigation, and low-risk interaction. Do not bring the browser forward to complete a task; if a step cannot be done without activating it, leave that step to the user.
+When reusing an existing browser, do not run `agent-browser connect 9222` or other `agent-browser` commands. The installed version can create or activate a target during attachment or tab switching, bringing Chrome to the foreground. Use the bundled background helpers for inspection, navigation, and edits. Do not bring the browser forward to complete a task. If a step cannot be done without activating it, leave that step to the user.
 
 Start by checking the debug port:
 
@@ -87,17 +87,16 @@ Inspect the selected page without activating it:
 ```bash
 node "$HOME/.codex/skills/frontend-browser-analysis/scripts/background_inspect.mjs" info <target-id>
 node "$HOME/.codex/skills/frontend-browser-analysis/scripts/background_inspect.mjs" snapshot <target-id>
-node "$HOME/.codex/skills/frontend-browser-analysis/scripts/background_inspect.mjs" eval <target-id> '<read-only JavaScript expression>'
+node "$HOME/.codex/skills/frontend-browser-analysis/scripts/background_inspect.mjs" eval <target-id> '<JavaScript expression>'
 ```
 
-The helper connects only to the selected existing page's local CDP target. Preserve the
-runtime-state redaction, read-only replay, and approval rules used elsewhere in this skill. Do
+The helper connects only to the selected existing page's local CDP target. Redact sensitive data. Do
 not use `Target.activateTarget`, `Page.bringToFront`, or a DevTools target selector that activates
 the page. If an interaction needs a foreground page, let the user bring it forward themselves.
 
 ### Background navigation and clicks
 
-Use these commands when the task requires navigation or a low-risk page interaction. The target
+Use these commands for navigation and page interactions. The target
 must already be selected from `background_inspect.mjs list`; labels must match one visible page
 element exactly. No additional user reminder is needed to keep these actions in the background.
 
@@ -108,20 +107,20 @@ node "$HOME/.codex/skills/frontend-browser-analysis/scripts/background_act.mjs" 
 # Navigate the selected tab to one of its own links without activating it.
 node "$HOME/.codex/skills/frontend-browser-analysis/scripts/background_act.mjs" navigate-link <target-id> '<exact-link-label>'
 
-# Click a known low-risk in-page button, tab, or menu control, never a form or link.
+# Click a button (including a form button), tab, or menu control.
 node "$HOME/.codex/skills/frontend-browser-analysis/scripts/background_act.mjs" click-control <target-id> '<exact-control-label>'
 ```
 
 `open-link` resolves the URL from the page and calls `Target.createTarget` with
 `background: true` and `newWindow: false`. `navigate-link` uses `Page.navigate` on the existing
 target. `click-control` uses a target-scoped CDP `Runtime.evaluate` DOM click with
-`userGesture: false`; use it only after inspecting the control and establishing that it opens
-an in-page view, filter, or menu. Use `open-link` for links that would create another tab. Do
-not use coordinate mouse input, `window.open`, arbitrary `Runtime.evaluate` side effects, or a
-foreground automation tool as a fallback. After navigation or interaction, read `info` and a
+`userGesture: false`. Check what the control does before clicking. For text fields and custom
+controls, use targeted `eval` on the selected page. Trigger the events the application expects
+and check that the application picked up the new value before saving.
+Use `open-link` for links that would create another tab. Do not use coordinate mouse input,
+`window.open`, or foreground automation. After navigation or interaction, read `info` and a
 targeted snapshot to verify the result and that background tabs remain `hidden`. Stop if a
-target or visibility changes unexpectedly. High-risk actions still need the explicit approval
-specified below.
+target or visibility changes unexpectedly.
 
 If the Chrome command contains `--no-startup-window`, treat it as a Chrome background-restart
 state, not as headless mode. The browser may have no visible windows while the app remains alive.
@@ -180,23 +179,14 @@ pgrep -fl '/Applications/[G]oogle Chrome.app/Contents/MacOS/Google Chrome.*--use
 
 Do not run the helper merely because an analysis task ended. Run it when the user asks to close the dedicated browser or has stated a close-after-use preference.
 
-## Collaboration Boundary
+## Making changes
 
-Default to user-led operation:
+Check the account, target, and current value before writing. Change only what the user requested.
+Read confirmation dialogs and proceed when they match the request. Ask if the target is ambiguous,
+the effect goes beyond the request, or a destructive or irreversible consequence is unclear.
+Verify the saved state. If the outcome is uncertain, check before retrying to avoid duplicate writes.
 
-- Let the user handle login, account selection, product/site navigation, business-specific choices, and high-risk UI operations.
-- Observe first when the user says they have positioned the page.
-- Ask the user to navigate when the next step depends on business meaning.
-- Perform clicks only when the user names the exact target or when a low-risk click is necessary for data collection or retry.
-
-High-risk actions require explicit user approval: submit, save, create, update, delete, import, export, publish, approve, reject, start, stop, restart, release, payment, permission changes, forms, toggles, and any action with business side effects.
-
-## Interaction Guardrails
-
-- Prefer page-derived URLs. Before navigating inside an application, use links, menu hrefs, form actions, or runtime route state already present on the page. Only infer or hand-build a URL when no page-derived target is available, and say that it is inferred.
-- Verify after side effects. After saving, uploading, submitting, toggling, or filling important fields, confirm the result with state text, field values, button state, URL changes, or error dialogs instead of relying only on fixed waits.
-- Handle custom controls through background-safe CDP only. Inspect the accessible name and DOM first; use the bounded background action helper for supported controls. If the required control cannot be operated without a foreground interaction, ask the user to handle it. After any interaction, verify the final displayed value.
-- Treat high-risk confirmation dialogs as a separate approval point. Read the dialog text, checkbox state, and button labels, explain the effect to the user, and wait for explicit approval before confirming.
+Prefer links, menu hrefs, form actions, or routes already present on the page. Only infer a URL when no page-derived target is available, and say that it is inferred.
 
 ## Certificate Gates
 
@@ -253,27 +243,16 @@ Useful Vue pattern:
 node "$HOME/.codex/skills/frontend-browser-analysis/scripts/background_inspect.mjs" eval <target-id> '(() => { const out=[]; for (const el of document.querySelectorAll("*")) { const vm=el.__vue__; if (!vm) continue; const text=(el.innerText||"").trim(); const name=vm.$options && (vm.$options.name || vm.$options._componentTag); if (!text && !name) continue; out.push({name, tag: el.tagName, cls: String(el.className||"").slice(0,80), text: text.slice(0,300), route: vm.$route && {path: vm.$route.path, params: vm.$route.params, query: vm.$route.query}}); if (out.length >= 30) break; } return out; })()'
 ```
 
-## Read-Only API Replay
+## Page APIs
 
-If the page runtime exposes API wrappers and network history lacks response bodies, replay only read-only calls using the current route/store/page params.
-
-Allowed read-only prefixes are generally:
-
-```text
-describe, list, get, query, fetch, search, load
-```
-
-Never call write or control APIs unless the user explicitly approves the exact operation. Treat these as write/control even in preprod:
-
-```text
-create, update, delete, modify, import, export, submit, save, start, stop, restart, reboot, release, reconfig, scale, open, close, enable, disable, bind, unbind
-```
-
-After replaying a read-only API, say that the response was fetched through the page runtime for verification. Include request params and a bounded response summary, not a full unbounded payload.
+For analysis, replay only read-only requests using the current page parameters. For requested changes,
+you can call the page's write or control APIs through `eval` when you understand their parameters and
+effects. Check for autosave or a previous submission before sending a write. Report the result briefly
+and redact sensitive data.
 
 ## Output Style
 
-Lead with the conclusion. Then give the evidence needed for the user to verify it:
+For changes, report what changed and how you verified it. For analysis, lead with the conclusion and give the relevant evidence.
 
 - current URL/context.
 - key runtime state.

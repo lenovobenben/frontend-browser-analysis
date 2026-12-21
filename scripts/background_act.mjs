@@ -94,13 +94,13 @@ const clickExpression = `(() => {
   const wanted = ${JSON.stringify(label)};
   const norm = text => String(text || '').replace(/\\s+/g, ' ').trim();
   const dialog = [...document.querySelectorAll('[role="dialog"]')].find(el => el.getClientRects().length);
-  const matches = [...document.querySelectorAll('button,[role="button"],[role="tab"],[role="menuitem"]')]
+  const matches = [...document.querySelectorAll('button,input[type="submit"],input[type="button"],[role="button"],[role="tab"],[role="menuitem"]')]
     .filter(el => el.tagName !== 'A' && el.getClientRects().length && (!dialog || dialog.contains(el)) &&
-      (norm(el.innerText) === wanted || norm(el.getAttribute('aria-label')) === wanted));
+      (norm(el.tagName === 'INPUT' ? el.value : el.innerText) === wanted || norm(el.getAttribute('aria-label')) === wanted));
   if (matches.length !== 1) return {error: 'Expected one visible control with that exact label', count: matches.length};
   const el = matches[0];
-  if (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('form'))
-    return {error: 'Disabled or form control; handle this action separately'};
+  if (el.matches(':disabled') || el.closest('[aria-disabled="true"],[inert]'))
+    return {error: 'Control is disabled or inert'};
   const beforePath = location.pathname;
   const beforeVisibility = document.visibilityState;
   el.click();

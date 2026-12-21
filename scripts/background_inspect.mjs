@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
-// Inspect an existing Chrome page without creating or activating a target.
+// Inspect or edit an existing Chrome page without creating or activating a target.
 const endpoint = 'http://127.0.0.1:9222/json/list';
 const [command, targetId, expression] = process.argv.slice(2);
 const maxOutput = 30000;
 
 function usage() {
-  throw new Error('Usage: background_inspect.mjs list | info <target-id> | snapshot <target-id> | eval <target-id> <read-only-expression>');
+  throw new Error('Usage: background_inspect.mjs list | info <target-id> | snapshot <target-id> | eval <target-id> <expression>');
 }
 
 function cleanUrl(raw) {

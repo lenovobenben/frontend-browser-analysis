@@ -1,4 +1,4 @@
 interface:
   display_name: "frontend-browser-analysis"
-  short_description: "Analyze frontend runtime state in a logged-in browser"
-  default_prompt: "Use $frontend-browser-analysis to inspect the current page through the dedicated logged-in Chrome profile and explain its frontend runtime state and data sources."
+  short_description: "Inspect web apps and make requested changes in Chrome"
+  default_prompt: "Use $frontend-browser-analysis to inspect the current page in the dedicated Chrome profile. Explain the relevant frontend state or make and verify the changes I request."
